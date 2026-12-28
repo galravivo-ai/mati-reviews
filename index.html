@@ -161,6 +161,7 @@
   </section>
 
   <button type="submit" id="submitBtn">שליחת הביקורת</button>
+  <div id="sendWarn" style="display:none;background:#fdecec;border:2px solid #c62828;color:#b71c1c;font-weight:800;font-size:17px;text-align:center;padding:12px;border-radius:12px;margin-top:12px">נא לא לסגור את העמוד — השליחה מתבצעת כעת</div>
   <p class="fine" id="formStatus" style="text-align:center"></p>
 </form>
 
@@ -176,7 +177,8 @@
   document.getElementById('reviewForm').addEventListener('submit',function(){
     const b=document.getElementById('submitBtn');
     const st=document.getElementById('formStatus');
-    b.disabled=true; b.textContent='שולח… נא לא לסגור את העמוד';
+    b.disabled=true; b.textContent='שולח…';
+    document.getElementById('sendWarn').style.display='block';
     st.textContent='השליחה מתבצעת — עם סרטון מצורף זה יכול לקחת עד דקה.';
   });
 </script>
