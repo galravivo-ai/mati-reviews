@@ -66,11 +66,11 @@
 </div>
 
 <div class="wrap">
-<form id="reviewForm" action="https://formsubmit.co/galravivo@gmail.com" method="POST" enctype="multipart/form-data">
-  <input type="hidden" name="_subject" value="ביקורת חדשה מלקוח מט&quot;י — מהטופס החי">
-  <input type="hidden" name="_template" value="table">
-  <input type="hidden" name="_captcha" value="false">
-  <input type="hidden" name="_next" value="https://galravivo-ai.github.io/mati-reviews/thanks.html">
+<form id="reviewForm">
+  <input type="hidden" name="access_key" value="d8b662b7-68ee-4b92-b47f-27330ffc9b92">
+  <input type="hidden" name="subject" value="ביקורת חדשה מלקוח מט&quot;י — מהטופס החי">
+  <input type="hidden" name="from_name" value="טופס ביקורות מט&quot;י">
+  <input type="checkbox" name="botcheck" style="display:none">
   <input type="text" name="_honey" style="display:none">
 
   <section class="card">
@@ -161,6 +161,7 @@
   </section>
 
   <button type="submit" id="submitBtn">שליחת הביקורת</button>
+  <p class="fine" id="formStatus" style="text-align:center"></p>
 </form>
 
 <footer>מט"י ירושלים · הטופס נשלח ישירות לצוות השיווק</footer>
@@ -172,9 +173,22 @@
   function paint(v){stars.forEach(l=>l.classList.toggle('on',+l.dataset.v<=v));}
   inputs.forEach(i=>i.addEventListener('change',()=>paint(+i.value)));
   stars.forEach(l=>l.addEventListener('click',()=>paint(+l.dataset.v)));
-  document.getElementById('reviewForm').addEventListener('submit',function(){
+  document.getElementById('reviewForm').addEventListener('submit',async function(e){
+    e.preventDefault();
     const b=document.getElementById('submitBtn');
+    const st=document.getElementById('formStatus');
     b.disabled=true; b.textContent='שולח… נא לא לסגור את העמוד';
+    st.textContent='השליחה מתבצעת…'; st.style.color=''; st.style.fontWeight='';
+    try{
+      const res=await fetch('https://api.web3forms.com/submit',{method:'POST',body:new FormData(this)});
+      const data=await res.json();
+      if(data.success){ window.location.href='thanks.html'; }
+      else{ throw new Error(data.message||'failed'); }
+    }catch(err){
+      b.disabled=false; b.textContent='שליחת הביקורת';
+      st.textContent='השליחה לא הצליחה. בדקו את החיבור לאינטרנט ונסו שוב.';
+      st.style.color='#c0392b'; st.style.fontWeight='700';
+    }
   });
 </script>
 </body>
