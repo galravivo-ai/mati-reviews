@@ -66,12 +66,7 @@
 </div>
 
 <div class="wrap">
-<form id="reviewForm" action="https://formsubmit.co/galravivo@gmail.com" method="POST" enctype="multipart/form-data">
-  <input type="hidden" name="_subject" value="ביקורת חדשה מלקוח מט&quot;י — מהטופס החי">
-  <input type="hidden" name="_template" value="table">
-  <input type="hidden" name="_captcha" value="false">
-  <input type="hidden" name="_next" value="https://galravivo-ai.github.io/mati-reviews/thanks.html">
-  <input type="text" name="_honey" style="display:none">
+<form id="reviewForm">
 
   <section class="card">
     <h2><span class="num">1</span> עליכם ועל העסק</h2>
@@ -151,7 +146,7 @@
       <input type="file" id="f-img" name="תמונה" accept="image/*">
     </div>
     <div class="filebox">
-      <label for="f-vid">סרטון המלצה קצר <span class="hint">(עד דקה — אפילו מהטלפון, זה הכי אותנטי. שימו לב: קובץ הסרטון חייב להיות עד 10MB — בטלפון זה בערך 10–20 שניות)</span></label>
+      <label for="f-vid">סרטון המלצה קצר <span class="hint">(עד דקה — אפילו מהטלפון, זה הכי אותנטי)</span></label>
       <input type="file" id="f-vid" name="סרטון" accept="video/*">
     </div>
     <div class="consent" style="margin-top:18px">
@@ -181,12 +176,14 @@
   function paint(v){stars.forEach(l=>l.classList.toggle('on',+l.dataset.v<=v));}
   inputs.forEach(i=>i.addEventListener('change',()=>paint(+i.value)));
   stars.forEach(l=>l.addEventListener('click',()=>paint(+l.dataset.v)));
-  const MAX_TOTAL=9.5*1024*1024; // FormSubmit limit is 10MB total per submission
+  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxxeGoOnyF3D_AoPwM1OVV6FFkt7uo3OaEnNB_M561CClS1ldeJd166hU9gQ6muWfLDBA/exec';
+  const MAX_TOTAL=36*1024*1024; // Apps Script POST limit is 50MB incl. base64 overhead
   const form=document.getElementById('reviewForm');
   const imgInput=document.getElementById('f-img');
   const vidInput=document.getElementById('f-vid');
   const bigBox=document.getElementById('bigFileBox');
   let bypassCheck=false;
+  let sending=false;
 
   // Shrink large phone photos before sending so they stay well under the limit
   imgInput.addEventListener('change',function(){
@@ -209,24 +206,58 @@
     im.src=url;
   });
 
-  function showSending(){
+  function setSending(on,msg){
     const b=document.getElementById('submitBtn');
-    const st=document.getElementById('formStatus');
-    b.disabled=true; b.textContent='שולח…';
-    document.getElementById('sendWarn').style.display='block';
-    st.textContent='השליחה מתבצעת — עם סרטון מצורף זה יכול לקחת עד דקה.';
+    b.disabled=on; b.textContent=on?'שולח…':'שליחת הביקורת';
+    document.getElementById('sendWarn').style.display=on?'block':'none';
+    document.getElementById('formStatus').textContent=msg||'';
+  }
+
+  function readAsB64(file){
+    return new Promise(function(res,rej){
+      const r=new FileReader();
+      r.onload=function(){ const str=String(r.result); res(str.substring(str.indexOf(',')+1)); };
+      r.onerror=rej;
+      r.readAsDataURL(file);
+    });
+  }
+
+  async function doSend(){
+    sending=true;
+    setSending(true,'השליחה מתבצעת — מעלה את הפרטים והקבצים. עם סרטון זה יכול לקחת כמה דקות, לא לסגור את העמוד.');
+    try{
+      const data=new URLSearchParams();
+      new FormData(form).forEach(function(v,k){ if(typeof v==='string') data.append(k,v); });
+      const imgF=imgInput.files&&imgInput.files[0];
+      const vidF=vidInput.files&&vidInput.files[0];
+      if(imgF){
+        data.append('תמונה_name',imgF.name); data.append('תמונה_type',imgF.type||'image/jpeg');
+        data.append('תמונה_data',await readAsB64(imgF));
+      }
+      if(vidF){
+        setSending(true,'מעלה את הסרטון — לא לסגור את העמוד, זה יכול לקחת כמה דקות.');
+        data.append('סרטון_name',vidF.name); data.append('סרטון_type',vidF.type||'video/mp4');
+        data.append('סרטון_data',await readAsB64(vidF));
+      }
+      await fetch(SCRIPT_URL,{method:'POST',mode:'no-cors',body:data});
+      window.location.href='thanks.html';
+    }catch(err){
+      sending=false;
+      setSending(false,'השליחה נכשלה — בדקו את החיבור לאינטרנט ונסו שוב. מה שמילאתם נשאר בטופס.');
+    }
   }
 
   form.addEventListener('submit',function(e){
-    if(bypassCheck){ showSending(); return; }
+    e.preventDefault();
+    if(sending) return;
+    if(bypassCheck){ doSend(); return; }
     const imgF=imgInput.files&&imgInput.files[0];
     const vidF=vidInput.files&&vidInput.files[0];
     const total=(imgF?imgF.size:0)+(vidF?vidF.size:0);
-    if(total<=MAX_TOTAL){ showSending(); return; }
-    e.preventDefault();
+    if(total<=MAX_TOTAL){ doSend(); return; }
     const vidMB=vidF?(vidF.size/1048576).toFixed(1):'0';
     document.getElementById('bigFileText').textContent=
-      'הסרטון שצירפתם כבד מדי לשליחה מהטופס ('+vidMB+'MB — המגבלה היא 10MB), ולכן השליחה לא תצליח איתו. '+
+      'הסרטון שצירפתם כבד מדי לשליחה מהטופס ('+vidMB+'MB — המגבלה היא כ־35MB), ולכן השליחה לא תצליח איתו. '+
       'אפשר לקצר את הסרטון ולנסות שוב, או לשלוח עכשיו את הביקורת בלעדיו — היא תגיע אלינו במלואה.';
     bigBox.style.display='block';
     bigBox.scrollIntoView({behavior:'smooth',block:'center'});
