@@ -151,7 +151,7 @@
       <input type="file" id="f-img" name="תמונה" accept="image/*">
     </div>
     <div class="filebox">
-      <label for="f-vid">סרטון המלצה קצר <span class="hint">(עד דקה — אפילו מהטלפון, זה הכי אותנטי)</span></label>
+      <label for="f-vid">סרטון המלצה קצר <span class="hint">(עד דקה — אפילו מהטלפון, זה הכי אותנטי. שימו לב: קובץ הסרטון חייב להיות עד 10MB — בטלפון זה בערך 10–20 שניות)</span></label>
       <input type="file" id="f-vid" name="סרטון" accept="video/*">
     </div>
     <div class="consent" style="margin-top:18px">
@@ -160,6 +160,13 @@
     </div>
   </section>
 
+  <div id="bigFileBox" style="display:none;background:#fff8e1;border:2px solid #f5a623;color:#6d4c00;font-weight:600;font-size:15px;line-height:1.65;padding:14px;border-radius:12px">
+    <div id="bigFileText"></div>
+    <div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap">
+      <button type="button" id="sendWithoutBtn" style="width:auto;flex:1;padding:12px;font-size:15px">שליחה בלי הסרטון</button>
+      <button type="button" id="backBtn" style="width:auto;flex:1;padding:12px;font-size:15px;background:#fff;color:#6d4c00;border:2px solid #f5a623;box-shadow:none">חזרה לבחירת קובץ אחר</button>
+    </div>
+  </div>
   <button type="submit" id="submitBtn">שליחת הביקורת</button>
   <div id="sendWarn" style="display:none;background:#fdecec;border:2px solid #c62828;color:#b71c1c;font-weight:800;font-size:17px;text-align:center;padding:12px;border-radius:12px;margin-top:12px">נא לא לסגור את העמוד — השליחה מתבצעת כעת</div>
   <p class="fine" id="formStatus" style="text-align:center"></p>
@@ -174,12 +181,66 @@
   function paint(v){stars.forEach(l=>l.classList.toggle('on',+l.dataset.v<=v));}
   inputs.forEach(i=>i.addEventListener('change',()=>paint(+i.value)));
   stars.forEach(l=>l.addEventListener('click',()=>paint(+l.dataset.v)));
-  document.getElementById('reviewForm').addEventListener('submit',function(){
+  const MAX_TOTAL=9.5*1024*1024; // FormSubmit limit is 10MB total per submission
+  const form=document.getElementById('reviewForm');
+  const imgInput=document.getElementById('f-img');
+  const vidInput=document.getElementById('f-vid');
+  const bigBox=document.getElementById('bigFileBox');
+  let bypassCheck=false;
+
+  // Shrink large phone photos before sending so they stay well under the limit
+  imgInput.addEventListener('change',function(){
+    const f=imgInput.files&&imgInput.files[0];
+    if(!f||!f.type.startsWith('image/')||f.size<2*1024*1024) return;
+    const url=URL.createObjectURL(f);
+    const im=new Image();
+    im.onload=function(){
+      const scale=Math.min(1,1600/Math.max(im.width,im.height));
+      const c=document.createElement('canvas');
+      c.width=Math.round(im.width*scale); c.height=Math.round(im.height*scale);
+      c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+      c.toBlob(function(blob){
+        URL.revokeObjectURL(url);
+        if(!blob||blob.size>=f.size) return;
+        const nf=new File([blob],'photo.jpg',{type:'image/jpeg'});
+        const dt=new DataTransfer(); dt.items.add(nf); imgInput.files=dt.files;
+      },'image/jpeg',0.85);
+    };
+    im.src=url;
+  });
+
+  function showSending(){
     const b=document.getElementById('submitBtn');
     const st=document.getElementById('formStatus');
     b.disabled=true; b.textContent='שולח…';
     document.getElementById('sendWarn').style.display='block';
     st.textContent='השליחה מתבצעת — עם סרטון מצורף זה יכול לקחת עד דקה.';
+  }
+
+  form.addEventListener('submit',function(e){
+    if(bypassCheck){ showSending(); return; }
+    const imgF=imgInput.files&&imgInput.files[0];
+    const vidF=vidInput.files&&vidInput.files[0];
+    const total=(imgF?imgF.size:0)+(vidF?vidF.size:0);
+    if(total<=MAX_TOTAL){ showSending(); return; }
+    e.preventDefault();
+    const vidMB=vidF?(vidF.size/1048576).toFixed(1):'0';
+    document.getElementById('bigFileText').textContent=
+      'הסרטון שצירפתם כבד מדי לשליחה מהטופס ('+vidMB+'MB — המגבלה היא 10MB), ולכן השליחה לא תצליח איתו. '+
+      'אפשר לקצר את הסרטון ולנסות שוב, או לשלוח עכשיו את הביקורת בלעדיו — היא תגיע אלינו במלואה.';
+    bigBox.style.display='block';
+    bigBox.scrollIntoView({behavior:'smooth',block:'center'});
+  });
+
+  document.getElementById('sendWithoutBtn').addEventListener('click',function(){
+    if(vidInput.files&&vidInput.files.length){ vidInput.value=''; try{sessionStorage.setItem('matiVidDropped','1');}catch(_){} }
+    bigBox.style.display='none';
+    bypassCheck=true;
+    form.requestSubmit();
+  });
+  document.getElementById('backBtn').addEventListener('click',function(){
+    bigBox.style.display='none';
+    vidInput.focus();
   });
 </script>
 </body>

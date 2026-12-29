@@ -20,6 +20,10 @@
     <div class="v">✓</div>
     <h1>תודה רבה!</h1>
     <p>הביקורת שלכם התקבלה ונשלחה אלינו. מעריכים שהקדשתם את הזמן — זה עוזר לנו ולבעלי עסקים אחרים.</p>
+    <p id="vidNote" style="display:none;margin-top:14px;background:#fff8e1;border:1.5px solid #f5a623;border-radius:10px;padding:10px;color:#6d4c00">שימו לב: הביקורת התקבלה, אבל הסרטון לא נשלח — הקובץ היה כבד מדי לטופס. אם תרצו לצרף אותו, שלחו אותו אלינו בוואטסאפ.</p>
   </div>
+<script>
+  try{ if(sessionStorage.getItem('matiVidDropped')){ document.getElementById('vidNote').style.display='block'; sessionStorage.removeItem('matiVidDropped'); } }catch(_){}
+</script>
 </body>
 </html>
